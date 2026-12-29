@@ -306,7 +306,7 @@ $('dl').onclick=async()=>{
   }
   const wb=workbook(chosen);
   const data=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
-  if(!downloads){$('dlmsg').textContent='Download yahan available nahi hai. Page ko claude.ai mein apne account se kholein.';return}
+  if(!downloads){const a=document.createElement('a');a.href=URL.createObjectURL(data);a.download=month?'report-'+month.replace(' ','-')+'.xlsx':'bank-report.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),10000);$('dlmsg').textContent='Report download ho gayi.';return}
   try{await downloads.save({filename:month?'report-'+month.replace(' ','-')+'.xlsx':'bank-report.xlsx',data});$('dlmsg').textContent='Report save ho gayi.'}
   catch(e){$('dlmsg').textContent='Download nahi hua. Button dobara dabayein.'}
 };
