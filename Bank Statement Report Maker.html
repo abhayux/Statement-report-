@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bank Statement Report Maker</title>
+<meta name="claude:search" content="A bank statement analyser. Upload a PDF, Excel or CSV statement, see totals, category and monthly summaries, and download the full report as an Excel file. Passbook style layout with Hinglish instructions.">
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f2f4fb;--card:#fff;--ink:#17193b;--mute:#5b5f82;--line:#dcdff0;--acc:#3730a3;--on:#fff;--cr:#087a46;--dr:#c0362c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#10112a;--card:#1a1c3d;--ink:#ecedfb;--mute:#a7aace;--line:#33366a;--acc:#a5a0ff;--on:#14133a;--cr:#5fd99a;--dr:#ff8f85}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#10112a;--card:#1a1c3d;--ink:#ecedfb;--mute:#a7aace;--line:#33366a;--acc:#a5a0ff;--on:#14133a;--cr:#5fd99a;--dr:#ff8f85}
+*{box-sizing:border-box}html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Hind,system-ui,sans-serif}
+main{max-width:960px;margin:auto;padding:24px 16px}
+header{background:var(--acc);color:var(--on);border-radius:18px;padding:24px}
+h1{font-size:2rem;line-height:1.2;margin:0}header p{margin:6px 0 0}h2{font-size:1.1rem;margin:16px 0 8px}p{margin:6px 0;color:var(--mute)}
+.ups,.stats{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));margin:16px 0}
+.up{display:block;padding:24px 16px;text-align:center;background:var(--card);border:2px dashed var(--line);border-radius:14px;cursor:pointer}
+.up:focus-within,.up.over{border-color:var(--acc)}.up b{display:block;font-size:1.15rem}.up input{position:absolute;opacity:0;width:1px}.up span{color:var(--mute)}
+.stat{background:var(--card);border-radius:14px;padding:14px 16px;border:1px solid var(--line)}.stat strong{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}
+input[type=password],button{font:inherit;padding:10px 16px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+#dl,#unlock{background:var(--acc);color:var(--on);border:0;font-weight:700}
+nav{display:flex;gap:8px;overflow-x:auto;padding:12px 0}nav button{white-space:nowrap}nav button[aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:700}
+.scroll{overflow:auto;max-height:65vh;background:var(--card);border:1px solid var(--line);border-radius:12px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{position:sticky;top:0;background:var(--card);color:var(--mute);font-weight:500}td:first-child,th:first-child{text-align:left}
+.cr{color:var(--cr)}.dr{color:var(--dr)}[hidden]{display:none!important}#msg{font-weight:500;color:var(--ink)}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Paisa Report</h1><p>Bank aur Google Pay statement daliye, ek final Excel report payiye. Files aapke browser mein hi process hoti hain.</p></header>
+<div class="ups">
+<label class="up" data-k="bank"><b>Bank statement</b><span id="n-bank">PDF, Excel ya CSV. Click ya drag karein</span><input type="file" accept=".pdf,.xlsx,.xls,.csv"></label>
+<label class="up" data-k="gpay"><b>Google Pay statement</b><span id="n-gpay">PDF. Click ya drag karein</span><input type="file" accept=".pdf"></label>
+</div>
+<div id="lock" hidden><p>Is PDF par password laga hai.</p><input type="password" id="pw" placeholder="PDF password" aria-label="PDF password"> <button id="unlock">PDF kholein</button></div>
+<p id="msg" role="status"></p>
+<div id="out" hidden>
+<div class="stats" id="stats"></div>
+<select id="mon" aria-label="Mahina chunein" style="font:inherit;padding:10px;border-radius:10px"></select> <button id="dl">Final Excel report download karein</button> <span id="dlmsg" role="status"></span>
+<h2>Summary</h2><div class="scroll"><table id="t1"></table></div>
+<h2>Kisko kitna diya, kisse kitna aaya</h2><p>Credit matlab us naam se aaya, Debit matlab us naam ko gaya.</p><div class="scroll"><table id="t5"></table></div>
+<h2>Pivot summary: kisko kis mahine kitna diya</h2><div class="scroll"><table id="t6"></table></div>
+<h2>Pivot summary: kisse kis mahine kitna aaya</h2><div class="scroll"><table id="t7"></table></div>
+<h2>Naam aur date ke hisaab se poori report</h2><p>Screen par pehli 300 lines tak. Excel mein poori report hai.</p><div class="scroll"><table id="t8"></table></div>
+<h2>Category ke hisaab se</h2><div class="scroll"><table id="t2"></table></div>
+<h2>Mahine ke hisaab se</h2><div class="scroll"><table id="t3"></table></div>
+<h2>GPay aur bank ka milaan</h2><p>Dono statement daalne par yahan milaan dikhega.</p><div class="scroll"><table id="t9"></table></div>
+<h2>Transactions</h2><p id="note"></p><div class="scroll"><table id="t4"></table></div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let report=null,pending=null,downloads=null;
+if(window.claude&&claude.use)claude.use('downloads').then(d=>downloads=d);
+const CATS=[['Salary',/salary|payroll|\bsal\b/i],['Cash / ATM',/\batm\b|\batw\b|cash|\bnwd\b/i],['EMI / Loan',/\bemi\b|loan|\bach\b|\bnach\b|\becs\b/i],['Rent',/\brent\b/i],['Food',/swiggy|zomato|restaurant|hotel|cafe|food|domino/i],['Shopping',/amazon|flipkart|myntra|meesho|mart|store|\bpos\b/i],['Bills / Recharge',/electric|recharge|airtel|jio|broadband|\bgas\b|bill|insurance|\blic\b/i],['Travel / Fuel',/uber|\bola\b|irctc|rail|petrol|fuel|fastag|metro/i],['Investment',/\bsip\b|mutual|zerodha|groww|\bfd\b|\brd\b|\bppf\b/i],['Interest',/interest|int\.? ?pd/i],['Bank charges',/charge|\bfee\b|\bgst\b|penalty/i],['UPI transfer',/upi/i],['NEFT / IMPS / RTGS',/neft|imps|rtgs/i]];
+const num=v=>typeof v==='number'?v:parseFloat(String(v??'').replace(/[,₹\s]|INR|Rs\.?|(cr|dr)\.?$/gi,''))||0;
+const MON='janfebmaraprmayjunjulaugsepoctnovdec';
+const DRE=/^\s*(\d{1,2})[\/\-. ]([A-Za-z]{3}|\d{1,2})[A-Za-z]*[\/\-. ,]+(\d{4}|\d{2})\b|^\s*(\d{4})-(\d\d)-(\d\d)/;
+function date(v){
+  if(typeof v==='number'){if(v<30000||v>70000)return null;const d=XLSX.SSF.parse_date_code(v);return new Date(d.y,d.m-1,d.d)}
+  const m=String(v??'').match(DRE);if(!m)return null;
+  if(m[4])return new Date(+m[4],m[5]-1,+m[6]);
+  const mo=isNaN(m[2])?MON.indexOf(m[2].toLowerCase())/3:m[2]-1;
+  if(!Number.isInteger(mo)||mo<0||mo>11)return null;
+  return new Date(m[3].length==2?2000+ +m[3]:+m[3],mo,+m[1]);
+}
+function fromRows(rows){
+  let h=-1,c={};
+  for(let i=0;i<rows.length&&h<0;i++){
+    const r=Array.from(rows[i]||[],x=>String(x??'').toLowerCase().trim());
+    const f=re=>r.findIndex(x=>re.test(x));
+    const k={d:f(/date/),n:f(/narration|description|particular|remark|details/),dr:f(/debit|withdraw|^dr/),cr:f(/credit(?!.*debit)|deposit|^cr/),amt:f(/^(transaction )?amount/),type:f(/^(dr ?\/ ?cr|cr ?\/ ?dr|type)/),b:f(/balance/)};
+    if(k.d>=0&&(k.amt>=0||(k.dr>=0&&k.cr>=0))){h=i;c=k}
+  }
+  if(h<0)return[];
+  const out=[];
+  for(const r of rows.slice(h+1)){
+    const d=date(r[c.d]);if(!d)continue;
+    let dr=0,cr=0;
+    if(c.dr>=0&&c.cr>=0){dr=Math.abs(num(r[c.dr]));cr=Math.abs(num(r[c.cr]))}
+    else{const a=num(r[c.amt]),t=String(r[c.type]??r[c.amt]);if(/dr/i.test(t)||a<0)dr=Math.abs(a);else cr=a}
+    if(dr||cr)out.push({d,n:String(r[c.n]??'').trim(),dr,cr,b:c.b>=0&&r[c.b]!==''?num(r[c.b]):null});
+  }
+  return out;
+}
+async function getLines(buf,password){
+  const pdf=await pdfjsLib.getDocument({data:buf.slice(0),password}).promise;
+  const lines=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const items=(await(await pdf.getPage(p)).getTextContent()).items.filter(i=>i.str.trim());
+    items.sort((a,b)=>b.transform[5]-a.transform[5]||a.transform[4]-b.transform[4]);
+    let line=null;
+    for(const i of items){
+      const y=i.transform[5];
+      if(!line||Math.abs(line.y-y)>3)lines.push(line={y,p,a:[]});
+      line.a.push({s:i.str.trim(),x:i.transform[4],r:i.transform[4]+i.width});
+    }
+  }
+  for(const l of lines)l.a.sort((a,b)=>a.x-b.x);
+  return lines;
+}
+async function fromGPay(buf,password){
+  const blocks=[];
+  for(const l of await getLines(buf,password)){
+    const t=l.a.map(i=>i.s).join(' ');
+    if(date(t))blocks.push({d:date(t),t});else if(blocks.length)blocks[blocks.length-1].t+='\n'+t;
+  }
+  return blocks.flatMap(({d,t})=>{
+    const m=t.match(/(paid to|received from|sent to|self transfer to)\s+(.+?)(?=\s*₹|\s+UPI|\n|$)/i),a=t.match(/₹\s*([\d,]+(\.\d+)?)/);
+    if(!m||!a)return[];
+    const cr=/received/i.test(m[1]),v=num(a[1]),id=(t.match(/(?:transaction id|reference (?:number|no\.?))\D{0,4}(\d{8,})/i)||[])[1];
+    return[{d,n:m[1]+' '+m[2],g:m[2].trim().toUpperCase(),id,dr:cr?0:v,cr:cr?v:0,b:null}];
+  });
+}
+async function fromPDF(buf,password){
+  const lines=await getLines(buf,password);
+  let drX=null,crX=null,prev=null,last=null,extra=0;const tx=[];
+  const AMT=/^-?[\d,]*\d\.\d{2}\s*(\(?(cr|dr)\.?\)?)?$/i;
+  for(const l of lines){
+    l.a.sort((a,b)=>a.x-b.x);
+    const text=l.a.map(i=>i.s).join(' ');
+    const hd=l.a.find(i=>/debit|withdraw/i.test(i.s)),hc=l.a.find(i=>/credit|deposit/i.test(i.s));
+    if(hd&&hc&&hd!==hc){drX=hd.r;crX=hc.r;last=null;continue}
+    const ob=text.match(/opening balance\D*?([\d,]+\.\d{2})/i);
+    if(ob){prev=num(ob[1]);continue}
+    const start=text.replace(/^\d{1,4}\s+(?=\d{1,2}[\/\- ])/,'');
+    const d=date(start),amts=l.a.filter(i=>AMT.test(i.s));
+    if(d&&amts.length){
+      const bi=amts.length>1?amts[amts.length-1]:null,ai=amts[amts.length-(bi?2:1)];
+      const a=Math.abs(num(ai.s));
+      const b=bi?(/dr/i.test(bi.s)?-1:1)*num(bi.s):null;
+      let isCr;
+      if(/cr\.?\)?$/i.test(ai.s))isCr=true;
+      else if(/dr\.?\)?$/i.test(ai.s))isCr=false;
+      else if(prev!==null&&b!==null&&Math.abs(Math.abs(b-prev)-a)<.05)isCr=b>prev;
+      else if(drX!==null)isCr=Math.abs(ai.r-crX)<Math.abs(ai.r-drX);
+      else isCr=/\bcr\b|salary|deposit|interest/i.test(text);
+      const n=l.a.filter(i=>!AMT.test(i.s)).map(i=>i.s).join(' ').replace(new RegExp(DRE.source,'g'),'').replace(/^\d{1,4}\s+/,'').replace(/\b\d{1,2}[\/\-](\d{1,2}|[A-Za-z]{3})[\/\-]\d{2,4}\b/g,'').trim();
+      tx.push(last={d,n,dr:isCr?0:a,cr:isCr?a:0,b,p:l.p});prev=b;extra=0;
+    }else if(last&&last.p===l.p&&!amts.length&&extra<2&&!/page|total|balance|statement/i.test(text)){last.n+=' '+text;extra++}
+  }
+  return tx;
+}
+const SKIP=/^(upi|imps|neft|rtgs|dr|cr|p2a|p2m|p2p|payment|pay|paid|to|from|by|via|transfer|trf|tpt|mb|inb|ib|mob|mobile|net|banking|ach|nach|ecs|pos|d|c|ref|no|sbin|hdfc|icic|utib|kkbk|punb|barb|yesb|ubin|cnrb|idib|pytm|airp|sbi|axis|icici|kotak|bank|of|ltd|india|state)$/i;
+function who(n){
+  if(/\batm\b|\batw\b|\bnwd\b|cash/i.test(n))return 'Cash / ATM';
+  const parts=n.split(/[\/\-|*:;_]+/).map(s=>s.trim().replace(/\s+/g,' '));
+  const name=parts.find(s=>/^[A-Za-z][A-Za-z .&']{2,}$/.test(s)&&!s.split(/[ .]+/).filter(Boolean).every(w=>SKIP.test(w)));
+  if(name)return name.toUpperCase();
+  const id=n.match(/[\w.]+@[A-Za-z]+/);
+  return id?id[0].toLowerCase():'Naam nahi mila';
+}
+function mergeNames(tx){
+  const best={};
+  const all=tx.map(t=>{
+    let w=t.g||who(t.n);
+    if(!w.includes('@')&&w!=='Cash / ATM'&&w!=='Naam nahi mila')w=w.toUpperCase().replace(/[^A-Z0-9]+/g,' ').trim()||w;
+    if(w==='JAYA RAMMURTI VISHWAKARMA')w='JAYA VISHWAKARMA';
+    const k=w.replace(/ /g,'');
+    if(!best[k]||w.split(' ').length>best[k].split(' ').length)best[k]=w;
+    return k;
+  });
+  const keys=Object.keys(best);
+  tx.forEach((t,i)=>{
+    const k=all[i],long=k.length>=10?keys.filter(x=>x!==k&&x.startsWith(k)):[];
+    t.w=best[long.length===1?long[0]:k];
+  });
+}
+function workbook(report){
+  const wb=XLSX.utils.book_new(),line={style:'thin',color:{rgb:'D5D9E8'}},border={top:line,bottom:line,left:line,right:line};
+  const fill=c=>({patternType:'solid',fgColor:{rgb:c}});
+  for(const name of ['Summary','Naam-wise',...Object.keys(report).filter(k=>k!=='Summary'&&k!=='Naam-wise')]){
+    const rows=report[name],head=rows[0],n=head.length;
+    const ws=XLSX.utils.aoa_to_sheet([[name==='Summary'?'PAISA REPORT':name.toUpperCase()],[],...rows]);
+    ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:n-1}}];
+    ws['!rows']=[{hpt:30},{hpt:6},{hpt:22}];
+    ws['!cols']=head.map((h,j)=>({wch:h==='Narration'?55:h==='Naam'?40:j===0?34:16}));
+    ws['A1'].s={font:{bold:true,sz:18,color:{rgb:'FFFFFF'}},fill:fill('0F766E'),alignment:{horizontal:'center',vertical:'center'}};
+    rows.forEach((row,i)=>row.forEach((v,j)=>{
+      const cell=ws[XLSX.utils.encode_cell({r:i+2,c:j})];if(!cell)return;
+      const total=/total/i.test(String(row[0]));
+      const label=name==='Summary'?String(row[0]):String(head[j])+(name.startsWith('Pivot Diya')?' Debit':name.startsWith('Pivot Aaya')?' Credit':'');
+      const color=/debit|gaya\)/i.test(label)?'B42318':/credit|aaya\)/i.test(label)?'067647':'1F2937';
+      cell.s={border,font:{bold:i===0||total,color:{rgb:i===0?'FFFFFF':color}},alignment:{vertical:'center',horizontal:i===0?'center':typeof v==='number'?'right':'left'}};
+      if(i===0)cell.s.fill=fill('134E4A');else if(total)cell.s.fill=fill('FDE68A');else if(i%2===0)cell.s.fill=fill('ECFDF5');
+      if(typeof v==='number'&&head[j]!=='Count'&&row[0]!=='Total transactions')cell.z='[$₹-4009] #,##0.00';
+    }));
+    if(name!=='Summary'&&name!=='Naam-Date Report'&&!name.startsWith('Pivot'))ws['!autofilter']={ref:XLSX.utils.encode_range({s:{r:2,c:0},e:{r:rows.length+1,c:n-1}})};
+    XLSX.utils.book_append_sheet(wb,ws,name);
+  }
+  return wb;
+}
+function build(tx){
+  if(tx.length>1&&tx[0].d>tx[tx.length-1].d)tx.reverse();
+  mergeNames(tx);
+  const cat={},mon={},per={};let dr=0,cr=0;
+  for(const t of tx){
+    t.c=(CATS.find(c=>c[1].test(t.n))||['Other'])[0];dr+=t.dr;cr+=t.cr;
+    const m=t.d.toLocaleString('en-IN',{month:'short',year:'numeric'});
+    for(const[o,k]of[[cat,t.c],[mon,m],[per,t.w]]){o[k]??=[0,0,0];o[k][0]++;o[k][1]+=t.cr;o[k][2]+=t.dr}
+  }
+  const r2=n=>Math.round(n*100)/100,day=d=>d.toLocaleDateString('en-GB');
+  const f=tx[0],l=tx[tx.length-1];
+  const sum=[['Detail','Value'],['Period',day(f.d)+' se '+day(l.d)],['Total transactions',tx.length],['Total aaya (Credit)',r2(cr)],['Total gaya (Debit)',r2(dr)],['Net bachat',r2(cr-dr)]];
+  if(f.b!==null)sum.push(['Opening balance',r2(f.b-f.cr+f.dr)]);
+  if(l.b!==null)sum.push(['Closing balance',r2(l.b)]);
+  const tab=(name,o)=>[[name,'Count','Credit','Debit'],...Object.entries(o).map(([k,v])=>[k,v[0],r2(v[1]),r2(v[2])])];
+  const people=[['Naam','Count','Credit','Debit','Net (aaya - gaya)'],...Object.entries(per).sort((a,b)=>b[1][1]+b[1][2]-a[1][1]-a[1][2]).map(([k,v])=>[k,v[0],r2(v[1]),r2(v[2]),r2(v[1]-v[2])])];
+  const list=a=>[['Date','Naam','Narration','Category','Debit','Credit','Balance'],...a.map(t=>[day(t.d),t.w,t.n,t.c,t.dr||'',t.cr||'',t.b??''])];
+  const months=Object.keys(mon),names=people.slice(1).map(p=>p[0]);
+  const pivot=key=>{
+    const rows=names.map(w=>{const v=months.map(m=>r2(tx.filter(t=>t.w===w&&t.d.toLocaleString('en-IN',{month:'short',year:'numeric'})===m).reduce((s,t)=>s+t[key],0)));return[w,...v,r2(v.reduce((a,b)=>a+b,0))]}).filter(r=>r[r.length-1]);
+    const total=months.concat('').map((m,i)=>r2(rows.reduce((s,r)=>s+r[i+1],0)));
+    return[['Naam',...months,'Total'],...rows,['Grand Total',...total]];
+  };
+  const detail=[['Naam','Date','Debit','Credit','Narration']];
+  for(const w of names){const a=tx.filter(t=>t.w===w);for(const t of a)detail.push([w,day(t.d),t.dr||'',t.cr||'',t.n]);detail.push([w+' ka Total','',r2(a.reduce((s,t)=>s+t.dr,0)),r2(a.reduce((s,t)=>s+t.cr,0)),''],['','','','',''])}
+  return{Summary:sum,'Pivot Diya (Debit)':pivot('dr'),'Pivot Aaya (Credit)':pivot('cr'),'Naam-Date Report':detail,'Naam-wise':people,Category:tab('Category',cat),Monthly:tab('Month',mon),Transactions:list(tx),'Top 10 Kharche':list(tx.filter(t=>t.dr).sort((a,b)=>b.dr-a.dr).slice(0,10))};
+}
+function table(el,rows){
+  el.textContent='';
+  rows.forEach((r,i)=>{const tr=el.insertRow();r.forEach((v,j)=>{const c=document.createElement(i?'td':'th');c.textContent=typeof v==='number'?v.toLocaleString('en-IN'):v;const h=rows[0][j];if(i&&h==='Credit')c.className='cr';if(i&&h==='Debit')c.className='dr';tr.append(c)})});
+}
+const data={bank:[],gpay:[]};
+function match(){
+  const bank=data.bank.map(t=>({...t})),used=new Set(),rows=[['Date','Naam','Debit','Credit','Status']];
+  const row=(t,w,st)=>rows.push([t.d.toLocaleDateString('en-GB'),w,t.dr||'',t.cr||'',st]);
+  for(const g of data.gpay){
+    const same=bank.filter(b=>!used.has(b)&&Math.abs(b.dr-g.dr)<.01&&Math.abs(b.cr-g.cr)<.01);
+    const hit=same.filter(b=>g.id&&b.n.replace(/\s/g,'').includes(g.id));
+    const c=hit.length?hit:same.filter(b=>Math.abs(b.d-g.d)<=90000000&&!/\d{12}/.test(b.n));
+    const score=b=>(g.id&&b.n.includes(g.id)?2:0)+(+b.d===+g.d?1:0);
+    const b=c.sort((x,y)=>score(y)-score(x))[0];
+    if(b){used.add(b);b.g=g.g}
+    row(g,g.g,b?'Match ho gaya':'Sirf Google Pay mein');
+  }
+  for(const b of bank)if(!used.has(b)&&/upi/i.test(b.n))row(b,who(b.n),'Sirf bank mein');
+  return{bank,rows};
+}
+function refresh(){
+  const both=data.bank.length&&data.gpay.length,m=match();
+  current=data.bank.length?m.bank:data.gpay.map(t=>({...t}));
+  report=build(current);
+  $('mon').textContent='';
+  $('mon').add(new Option('Poora period',''));
+  for(const k of new Set(current.map(monthKey)))$('mon').add(new Option(k,k));
+  if(both)report['GPay-Bank Match']=m.rows;
+  ['Summary','Pivot Diya (Debit)','Pivot Aaya (Credit)','Naam-Date Report','Naam-wise','Category','Monthly','Transactions'].forEach((k,i)=>table($(['t1','t6','t7','t8','t5','t2','t3','t4'][i]),report[k].slice(0,301)));
+  table($('t9'),both?m.rows:[['Dono statement upload karein']]);
+  const v=Object.fromEntries(report.Summary);
+  $('stats').textContent='';
+  for(const[label,key,cls]of[['Total aaya','Total aaya (Credit)','cr'],['Total gaya','Total gaya (Debit)','dr'],['Net bachat','Net bachat','']]){
+    const d=document.createElement('div'),b=document.createElement('strong');d.className='stat';d.textContent=label;b.className=cls;b.textContent='₹'+v[key].toLocaleString('en-IN');d.append(b);$('stats').append(d);
+  }
+  $('note').textContent='Screen par 300 lines tak. Excel mein sab hain.';
+  $('out').hidden=false;
+}
+let kind='bank',current=[];
+const monthKey=t=>t.d.toLocaleString('en-IN',{month:'short',year:'numeric'});
+async function load(file,k,password){
+  kind=k;$('lock').hidden=true;$('msg').textContent='Padh raha hoon…';$('dlmsg').textContent='';
+  try{
+    const buf=new Uint8Array(await file.arrayBuffer());let tx=[];
+    if(k==='gpay')tx=await fromGPay(buf,password);
+    else if(/\.pdf$/i.test(file.name))tx=await fromPDF(buf,password);
+    else{const wb=XLSX.read(buf,{type:'array',raw:true});for(const n of wb.SheetNames){tx=fromRows(XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true}));if(tx.length)break}}
+    data[k]=tx;$('n-'+k).textContent=tx.length?file.name+': '+tx.length+' transactions':'Transactions nahi mile';
+    $('msg').textContent=tx.length?'Ho gaya. Totals ko statement se ek baar mila lein.':'Is file se transactions nahi padhe gaye. Scan ya photo wali PDF nahi chalti.';
+    if(data.bank.length||data.gpay.length)refresh();else $('out').hidden=true;
+  }catch(e){
+    if(e&&e.name==='PasswordException'){pending=file;$('lock').hidden=false;$('msg').textContent=password?'Password galat hai. Dobara daliye.':''}
+    else $('msg').textContent='File khul nahi paayi. Sahi file daliye.';
+  }
+}
+for(const box of document.querySelectorAll('.up')){
+  const k=box.dataset.k,input=box.querySelector('input');
+  input.onchange=()=>{if(input.files[0])load(input.files[0],k);input.value=''};
+  box.ondragover=e=>{e.preventDefault();box.classList.add('over')};
+  box.ondragleave=()=>box.classList.remove('over');
+  box.ondrop=e=>{e.preventDefault();box.classList.remove('over');if(e.dataTransfer.files[0])load(e.dataTransfer.files[0],k)};
+}
+$('unlock').onclick=()=>{load(pending,kind,$('pw').value);$('pw').value=''};
+const nav=document.createElement('nav'),panels=[];
+for(const h of [...$('out').querySelectorAll('h2')]){
+  const sec=document.createElement('section'),tab=document.createElement('button');
+  h.before(sec);sec.append(h);while(sec.nextSibling&&sec.nextSibling.nodeName!=='H2'&&sec.nextSibling.nodeName!=='SECTION')sec.append(sec.nextSibling);
+  tab.textContent=['Summary','Naam-wise','Mahine: diya','Mahine: aaya','Naam-Date','Category','Monthly','GPay milaan','Transactions'][panels.length];
+  tab.onclick=()=>panels.forEach(([p,t])=>{p.hidden=p!==sec;t.setAttribute('aria-pressed',p===sec)});
+  panels.push([sec,tab]);nav.append(tab);
+}
+$('stats').after(nav);panels[0][1].click();
+$('dl').onclick=async()=>{
+  if(!report)return;
+  const month=$('mon').value;let chosen=report;
+  if(month){
+    chosen=build(current.filter(t=>monthKey(t)===month).map(t=>({...t})));
+    const all=report['GPay-Bank Match'];
+    if(all){const nums=new Set(current.filter(t=>monthKey(t)===month).map(t=>t.d.toLocaleDateString('en-GB').slice(3)));chosen['GPay-Bank Match']=all.filter((r,i)=>!i||nums.has(r[0].slice(3)))}
+  }
+  const wb=workbook(chosen);
+  const data=new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  if(!downloads){$('dlmsg').textContent='Download yahan available nahi hai. Page ko claude.ai mein apne account se kholein.';return}
+  try{await downloads.save({filename:month?'report-'+month.replace(' ','-')+'.xlsx':'bank-report.xlsx',data});$('dlmsg').textContent='Report save ho gayi.'}
+  catch(e){$('dlmsg').textContent='Download nahi hua. Button dobara dabayein.'}
+};
+</script>
+</body>
+</html>
